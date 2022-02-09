@@ -1,4 +1,9 @@
+
 # KV3 Documentation
+
+> First Draft: 08/02/2022
+
+> Second Draft: 09/02/2022
 
 > Note: Guide is based on known what works and what doesn't, KV3 isn't documented for public view so please try and not to depend on this guide
 > This guide doesn't target bot configuration (Bots memory, skillset) , only the instruction set provided.
@@ -34,11 +39,11 @@ You'll need to specify the following for a `kv3` to run:
  ```
  <!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
 {
-	config = "scripts/ai/deathmatch/bt_config.kv3"
-	root =
-	{
-	   ... 
-        }
+    config = "scripts/ai/deathmatch/bt_config.kv3"
+    root =
+    {
+       ... 
+    }
 }
  ```
 
@@ -158,11 +163,10 @@ The most confused ones are the state-driven nodes. Let's evaluate the nodes as i
 ```
 bool stop = false;
 
-// While we can still iterate though
-while(!stop)
+if(!stop)
 {
     // Equip the ak47 for all bots
-    bot.EquipWeapon(CSWeapon.AK47)
+    bot->EquipWeapon(CSWeapon.AK47)
 
     // Set the result to true, as we got the weapon equiped
     stop = true;
@@ -194,7 +198,7 @@ Here is another example:
 
 ```
 // Run if bot needs healing (If below 60 health)
-while(bot->NeedsHealing(threshold: 60))
+if (bot->NeedsHealing(threshold: 60))
 {
     // Get the bot to equip the health shot
     bot->EquipHealthShot();
@@ -240,5 +244,97 @@ Modules is a folder with already provided behaviours to certain situations, this
 
 ### `selector` equivalent
 ```
-TODO
+if ( !ConditionIsEmpty("DontPlantBomb", global: 1) ) { exit; }
+
+// Continue onwards as the condition is set
+
+if ( ConditionOwnsItem(CSWeapon.C4) )
+{
+    // Bot must have C4 owned
+    ...
+}
 ```
+This example is also a module which belongs to: `/ai/guardian/modules/bt_plant_bomb_if_owned.kv3`.
+
+Selector is commonly used to prevent bots performing the same tasks, as selector will exit executing nodes if at least one node yields back a `true` result.
+
+### `subtree`
+The `subtree` combinator allows behaviours trees to be split among separate files to make modifications easier to manage - like a module. These are typically used along side `selector` combinator to force a bot into a singular role. Examine the following branch:
+```
+{
+    type = "selector"
+    children =
+    [
+        {
+            type = "subtree"
+            file = "scripts/ai/guardian/modules/op10_engage_a/bt_floor_molly_1.kv3"
+            name = "FloorMolly1"
+        },
+        {
+            type = "subtree"
+            file = "scripts/ai/guardian/modules/op10_engage_a/bt_floor_molly_2.kv3"
+            name = "FloorMolly2"
+        },
+        {
+            type = "subtree"
+            file = "scripts/ai/guardian/modules/op10_engage_a/bt_floor_molly_3.kv3"
+            name = "FloorMolly3"
+        },
+        {
+            type = "subtree"
+            file = "scripts/ai/guardian/modules/op10_engage_a/bt_floor_molly_4.kv3"
+            name = "FloorMolly4"
+        }
+    ]
+}
+```
+This example - `/ai/guardian/modules/op10_engage_a/bt_takeover_strategy.kv3` - utilities the `selector` combinator to ensure that each bot can pick a role. Notice each `subtree` requires two params: `file` and `name` (Name is not really needed but can help to know whats its for). Notice that it is using `relative pathing`, as it assumes the `kv3` files are within the `CS:GO` directory.
+
+If the `kv3` file you want to reference is NOT in the same directory, its important to use `absolute pathing` in place.
+
+Within each of these `kv3` files, is another `selector`. The inner `selector` returns `true` if a bot takes up the role. This prevents all the bots performing the same actions.
+
+### `parallel`
+The `parallel` combinator allows multiple actions to occur in **parallel** of each other. This can be handy in this snippets case you'll see, this snippet tells a bot to look while at the same time, acquiring a molotov:
+```
+{
+    type = "parallel"
+    children = 
+    [
+        {
+            type = "action_look_at"
+            input_angles = "-7.840918 -168.721130 0"
+        },
+        {
+            type = "action_equip_weapon"
+            weapon = "weapon_molotov"   
+        }
+    ]
+}
+```
+The snippet - `/ai/guardian/modules/op10_engage_b/bt_boost_molly.kv3` - uses this to prevent extra waiting for the item to be acquired before the executes happen. Do note that using `parallel` calls its ticks in quick intervals, that means any actions that may extra waiting will cause unwanted behaviours or results.
+
+### Knowledge 5: Utilising Bot Memory
+CS:GO Bots have an unique system which utilises `sensors` to allow certain memory buffers to react to information as if the bots had a brain and eyes. This can help bots to know where areas can cause high volume of damages, areas of high danger, area of which the damage came from etc. Bots can also utilises sounds steps to build a picture of where a person maybe at a given point.
+
+The `decorator_sensor` allows us to do this, with the following noted `sensors`:
+
+ - ALL
+ - PLAYERS
+ - HUMAN_PLAYERS
+ - NOISE
+ - DAMAGE
+ - AREA_DAMAGE
+ - CLASSNAME
+ - GRENADE
+
+The decorator can also provide a team filter as well:
+
+ - ANY
+ - CT
+ - TERRORIST
+ - SAME
+ - OPPOSITE
+ - ENEMY
+
+`TODO: Provide an interesting example of this`
